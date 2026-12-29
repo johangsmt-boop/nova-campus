@@ -1,102 +1,126 @@
 "use client";
 
-import { Canvas } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
-import Link from "next/link";
-import { useState } from "react";
-import {
-  Boite,
-  Couloir,
-  Cuisine,
-  CREME,
-  Murs,
-  Plante,
-  PosteTravail,
-  Reunion,
-  SABLE,
-  Salon,
-} from "./mobilier";
-import { CABINES } from "./navigation";
-import { PNJ, type Agent } from "./personnages";
-import { PanneauCours, SalleCours } from "./salle-cours";
-import { TableauMissions, type Mission } from "./tableau";
+import { useEffect, useState } from "react";
 
-const AGENTS: Agent[] = [
-  { nom: "DEV", statut: "Refactoring", couleur: "#D97757", peau: "#f1c27d", cheveux: "#c2410c", coiffure: "court", lunettes: false, pantalon: "#1e293b", x: -7.5, z: -7.5 },
-  { nom: "CYBER", statut: "Audit des logs", couleur: "#6b7fa8", peau: "#8d5524", cheveux: "#111827", coiffure: "court", lunettes: true, pantalon: "#334155", x: 7.5, z: -7.5 },
-  { nom: "CEJM", statut: "Relecture du cours", couleur: "#9CAF88", peau: "#e0ac69", cheveux: "#4a2c1a", coiffure: "long", lunettes: false, pantalon: "#44403c", x: -7.5, z: 7.5 },
-  { nom: "CULTURE", statut: "Analyse de texte", couleur: "#5f8f8b", peau: "#f1c27d", cheveux: "#1f1f1f", coiffure: "chignon", lunettes: false, pantalon: "#1e293b", x: 7.5, z: 7.5 },
-  { nom: "ENGLISH", statut: "Vocabulaire", couleur: "#8b5e83", peau: "#c68642", cheveux: "#2a1810", coiffure: "long", lunettes: false, pantalon: "#292524", x: 0, z: -7.5 },
-  { nom: "MATHS", statut: "Exercices", couleur: "#c9a227", peau: "#ffdbac", cheveux: "#d6a24a", coiffure: "court", lunettes: true, pantalon: "#1e3a5f", x: 0, z: 7.5 },
-];
+type Mission = {
+  id: number;
+  titre: string;
+  agent: string;
+  consigne: string;
+  statut: string;
+  resultat: string | null;
+  erreur: string | null;
+};
 
-export default function ScenePage() {
-  const [ouvert, setOuvert] = useState<string | null>(null);
-  const [mission, setMission] = useState<Mission | null>(null);
-  const [matiere, setMatiere] = useState<string | null>(null);
+const matieres = ["DEV", "CYBER", "CEJM", "MATHS", "ENGLISH", "CULTURE"];
+
+const couleurs: Record<string, string> = {
+  "En cours": "text-amber-400",
+  "Terminé": "text-emerald-400",
+  "Échec": "text-red-400",
+};
+
+export default function MissionsPage() {
+  const [missions, setMissions] = useState<Mission[]>([]);
+  const [titre, setTitre] = useState("");
+  const [consigne, setConsigne] = useState("");
+  const [agent, setAgent] = useState("DEV");
+  const [envoi, setEnvoi] = useState(false);
+  const [erreurForm, setErreurForm] = useState<string | null>(null);
+
+  async function charger() {
+    const res = await fetch("/api/missions");
+    setMissions(await res.json());
+  }
+
+  useEffect(() => {
+    charger();
+  }, []);
+
+  async function envoyer(e: React.FormEvent) {
+    e.preventDefault();
+    setEnvoi(true);
+    setErreurForm(null);
+
+    const res = await fetch("/api/missions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ titre, consigne, agent }),
+    });
+    const data = await res.json();
+
+    if (res.ok) {
+      setTitre("");
+      setConsigne("");
+    } else {
+      setErreurForm(data.erreur ?? "Erreur inconnue");
+    }
+    setEnvoi(false);
+    charger();
+  }
 
   return (
-    <main className="relative h-screen w-full" style={{ background: CREME }}>
-      <Canvas orthographic camera={{ position: [24, 20, 24], zoom: 16 }} dpr={[1, 1.5]}>
-        <ambientLight intensity={0.9} />
-        <directionalLight position={[6, 12, 6]} intensity={0.6} />
+    <main className="min-h-screen bg-slate-950 p-8 text-slate-100">
+      <h1 className="text-2xl font-semibold">Missions</h1>
 
-        <Boite pos={[0, -0.05, 0]} taille={[20, 0.1, 20]} couleur={SABLE} />
-        <Murs />
-
-        <Cuisine />
-        <Salon />
-        <Reunion />
-        <Couloir />
-        <SalleCours onChoisir={setMatiere} />
-        <TableauMissions onChoisir={setMission} />
-
-        {CABINES.map((c) => (
-          <Plante key={`plante-${c.nom}`} position={[c.x + 1.8, 0, c.z + 1.8]} />
-        ))}
-        {AGENTS.map((a) => (
-          <PosteTravail key={`poste-${a.nom}`} x={a.x} z={a.z} couleur={a.couleur} />
-        ))}
-        {AGENTS.map((a) => (
-          <PNJ
-            key={`pnj-${a.nom}`}
-            agent={a}
-            ouvert={ouvert === a.nom}
-            onOuvrir={setOuvert}
-            onFermer={() => setOuvert(null)}
+      <form onSubmit={envoyer} className="mt-6 grid max-w-2xl gap-3">
+        <label className="grid gap-1 text-sm">
+          Matière
+          <select
+            value={agent}
+            onChange={(e) => setAgent(e.target.value)}
+            className="rounded border border-slate-700 bg-slate-900 p-2"
+          >
+            {matieres.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm">
+          Titre
+          <input
+            required
+            value={titre}
+            onChange={(e) => setTitre(e.target.value)}
+            className="rounded border border-slate-700 bg-slate-900 p-2"
           />
+        </label>
+        <label className="grid gap-1 text-sm">
+          Consigne
+          <textarea
+            required
+            rows={4}
+            value={consigne}
+            onChange={(e) => setConsigne(e.target.value)}
+            className="rounded border border-slate-700 bg-slate-900 p-2"
+          />
+        </label>
+        <button
+          disabled={envoi}
+          className="w-fit rounded bg-slate-200 px-4 py-2 text-slate-900 disabled:opacity-50"
+        >
+          {envoi ? `${agent} travaille (plusieurs minutes)...` : `Lancer la mission avec ${agent}`}
+        </button>
+        {erreurForm && <p className="text-red-400">{erreurForm}</p>}
+      </form>
+
+      <ul className="mt-10 grid max-w-3xl gap-4">
+        {missions.map((m) => (
+          <li key={m.id} className="rounded-lg border border-slate-800 bg-slate-900 p-4">
+            <div className="flex justify-between gap-4">
+              <p className="font-medium">
+                {m.titre} <span className="text-sm text-slate-400">({m.agent})</span>
+              </p>
+              <span className={couleurs[m.statut] ?? "text-slate-400"}>{m.statut}</span>
+            </div>
+            <p className="mt-1 text-sm text-slate-400">{m.consigne}</p>
+            {m.resultat && <p className="mt-3 whitespace-pre-wrap">{m.resultat}</p>}
+            {m.erreur && <p className="mt-3 text-red-400">{m.erreur}</p>}
+          </li>
         ))}
-
-        <OrbitControls target={[6, 0.5, 0]} enablePan={false} />
-      </Canvas>
-
-      {matiere && <PanneauCours matiere={matiere} onFermer={() => setMatiere(null)} />}
-
-      {mission && (
-        <div className="absolute right-4 top-4 w-80 rounded-xl bg-white p-4 text-sm text-stone-800 shadow-lg">
-          <div className="mb-2 flex items-center justify-between">
-            <b>
-              {mission.agent} · {mission.statut}
-            </b>
-            <button type="button" onClick={() => setMission(null)} className="text-stone-500">
-              ✕
-            </button>
-          </div>
-          <p className="mb-2 font-medium">{mission.titre}</p>
-          <div className="max-h-72 overflow-y-auto whitespace-pre-wrap">
-            {mission.resultat ?? mission.erreur ?? "Pas encore de réponse."}
-          </div>
-        </div>
-      )}
-
-      <div className="absolute bottom-4 left-4 rounded-xl bg-white/90 p-4 text-stone-800 shadow">
-        <p>Cliquez sur un personnage pour lui poser une question.</p>
-        <p>Cliquez sur un post-it du mur est de la salle de cours pour voir le résultat.</p>
-        <p>Cliquez sur une matière du grand tableau de la salle de cours.</p>
-        <Link href="/" className="mt-2 block underline">
-          Version 2D
-        </Link>
-      </div>
+      </ul>
     </main>
   );
 }

@@ -35,6 +35,7 @@ export function Boite({
     </RoundedBox>
   );
 }
+
 export function Cylindre({
   pos,
   rayon,

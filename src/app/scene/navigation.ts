@@ -1,168 +1,108 @@
-export type Zone = {
-  x0: number;
-  x1: number;
-  z0: number;
-  z1: number;
-  verre?: boolean;
-  h?: number;
-};
+import { OBSTACLES, ZONES_LIBRES } from "./disposition";
 
-export type Cabine = {
-  nom: string;
-  x: number;
-  z: number;
-  porte: "N" | "S" | "E" | "W";
-};
+type Rect = [number, number, number, number];
+
+// Murs et meubles sont dans le GLB. Tableaux vides gardés pour que mobilier.tsx compile encore.
+// shortcut: à supprimer avec le composant Murs de mobilier.tsx
+export type Zone = { x0: number; x1: number; z0: number; z1: number; verre?: boolean; h?: number };
+export const MURS: Zone[] = [];
+export const MEUBLES: Zone[] = [];
 
 export type Lieu = {
   nom: string;
   x: number;
   z: number;
-  dx: number;
+  dx: number; // direction du regard à l'arrivée (dx, dz)
   dz: number;
   assis: boolean;
   poids: number;
   duree: [number, number];
 };
 
-const TAILLE = 10;
 const CELLULE = 0.25;
-const N = Math.round((2 * TAILLE) / CELLULE);
-const MARGE = 0.25;
-
-export const CABINES: Cabine[] = [
-  { nom: "DEV", x: -7.5, z: -7.5, porte: "S" },
-  { nom: "CYBER", x: 7.5, z: -7.5, porte: "S" },
-  { nom: "CEJM", x: -7.5, z: 7.5, porte: "N" },
-  { nom: "CULTURE", x: 7.5, z: 7.5, porte: "N" },
-  { nom: "ENGLISH", x: 0, z: -7.5, porte: "S" },
-  { nom: "MATHS", x: 0, z: 7.5, porte: "N" },
-];
-
-function paroiAvecPorte(cx: number, cz: number, porte: Cabine["porte"]): Zone[] {
-  const d = 2.5;
-  const o = 0.6;
-  const e = 0.05;
-  const horizontal = (z: number): Zone[] =>
-    porte === (z < cz ? "N" : "S")
-      ? [
-          { x0: cx - d, x1: cx - o, z0: z - e, z1: z + e },
-          { x0: cx + o, x1: cx + d, z0: z - e, z1: z + e },
-        ]
-      : [{ x0: cx - d, x1: cx + d, z0: z - e, z1: z + e }];
-  const vertical = (x: number): Zone[] =>
-    porte === (x < cx ? "W" : "E")
-      ? [
-          { x0: x - e, x1: x + e, z0: cz - d, z1: cz - o },
-          { x0: x - e, x1: x + e, z0: cz + o, z1: cz + d },
-        ]
-      : [{ x0: x - e, x1: x + e, z0: cz - d, z1: cz + d }];
-  return [...horizontal(cz - d), ...horizontal(cz + d), ...vertical(cx - d), ...vertical(cx + d)];
-}
-
-export const MURS: Zone[] = [
-  { x0: -10, x1: 10, z0: -10.06, z1: -9.94, h: 3 },
-  { x0: -10.06, x1: -9.94, z0: -10, z1: 10, h: 3 },
-  ...CABINES.flatMap((c) =>
-    paroiAvecPorte(c.x, c.z, c.porte).map((z) => ({ ...z, verre: true, h: 2.4 }))
-  ),
-  { x0: -3.55, x1: -3.45, z0: -3.5, z1: -0.6, h: 2.6 },
-  { x0: -3.55, x1: -3.45, z0: 0.6, z1: 3.5, h: 2.6 },
-  { x0: 3.45, x1: 3.55, z0: -3.5, z1: 3.5, h: 2.6 },
-  { x0: -3.5, x1: -1.3, z0: -3.55, z1: -3.45, h: 2.6 },
-  { x0: -1.3, x1: 1.3, z0: -3.55, z1: -3.45, h: 2.6, verre: true },
-  { x0: 1.3, x1: 3.5, z0: -3.55, z1: -3.45, h: 2.6 },
-  { x0: -3.5, x1: -1.3, z0: 3.45, z1: 3.55, h: 2.6 },
-  { x0: -1.3, x1: 1.3, z0: 3.45, z1: 3.55, h: 2.6, verre: true },
-  { x0: 1.3, x1: 3.5, z0: 3.45, z1: 3.55, h: 2.6 },
-];
-
-export const MEUBLES: Zone[] = [
-  ...CABINES.flatMap((c) => [
-    { x0: c.x - 0.85, x1: c.x + 0.85, z0: c.z - 0.45, z1: c.z + 0.45 },
-    { x0: c.x + 1.5, x1: c.x + 2.1, z0: c.z + 1.5, z1: c.z + 2.1 },
-  ]),
-  { x0: -9.5, x1: -8.7, z0: -4, z1: 4 },
-  { x0: -9.55, x1: -8.65, z0: -4, z1: -3.2 },
-  { x0: -7.3, x1: -5.7, z0: -1.5, z1: 1.5 },
-  { x0: -7.2, x1: -5.8, z0: 2.6, z1: 4.0 },
-  { x0: -1.5, x1: 1.5, z0: -1.5, z1: 1.5 },
-  { x0: 5.7, x1: 8.7, z0: 3.45, z1: 3.8 },
-  { x0: 5.6, x1: 5.9, z0: 2.9, z1: 3.45 },
-  { x0: 8.5, x1: 8.8, z0: 2.9, z1: 3.45 },
-  { x0: 5.7, x1: 8.7, z0: -3.75, z1: -3.45 },
-  { x0: 5.6, x1: 5.9, z0: -3.45, z1: -2.9 },
-  { x0: 8.5, x1: 8.8, z0: -3.45, z1: -2.9 },
-  { x0: 5.4, x1: 5.65, z0: -1.65, z1: -0.75 },
-  { x0: 5.4, x1: 5.65, z0: 0.75, z1: 1.65 },
-  { x0: 6.6, x1: 7.8, z0: -0.35, z1: 0.35 },
-  { x0: 9.45, x1: 9.95, z0: -0.9, z1: 0.9 },
-  { x0: 9.4, x1: 9.8, z0: -4.0, z1: -2.4 },
-  { x0: 8.9, x1: 9.5, z0: 2.7, z1: 3.3 },
-  { x0: 5.0, x1: 5.6, z0: 3.9, z1: 4.5 },
-  { x0: -4.2, x1: -3.4, z0: -7.9, z1: -7.3 },
-  { x0: 3.35, x1: 4.25, z0: -7.9, z1: -7.3 },
-  { x0: -4.1, x1: -3.5, z0: 7.3, z1: 7.9 },
-  { x0: 3.5, x1: 4.1, z0: 7.3, z1: 7.9 },
-];
-
-const TOUS = [...MURS, ...MEUBLES];
+const MARGE = 0.2;
+const GX0 = -8.25; // grille de x -8,25 à 19,25 et z -6,25 à 6,25 (bâtiment, couloir et salle)
+const GZ0 = -6.25;
+const NX = 110;
+const NZ = 50;
 
 function centre(i: number): [number, number] {
-  const ix = i % N;
-  const iz = Math.floor(i / N);
-  return [-TAILLE + (ix + 0.5) * CELLULE, -TAILLE + (iz + 0.5) * CELLULE];
+  return [GX0 + ((i % NX) + 0.5) * CELLULE, GZ0 + (Math.floor(i / NX) + 0.5) * CELLULE];
 }
 
 function cellule(x: number, z: number): number {
-  const ix = Math.min(N - 1, Math.max(0, Math.floor((x + TAILLE) / CELLULE)));
-  const iz = Math.min(N - 1, Math.max(0, Math.floor((z + TAILLE) / CELLULE)));
-  return iz * N + ix;
+  const ix = Math.min(NX - 1, Math.max(0, Math.floor((x - GX0) / CELLULE)));
+  const iz = Math.min(NZ - 1, Math.max(0, Math.floor((z - GZ0) / CELLULE)));
+  return iz * NX + ix;
 }
 
-const bloque = new Uint8Array(N * N);
-for (let i = 0; i < N * N; i++) {
+function dans(x: number, z: number, [x0, x1, z0, z1]: Rect, marge = 0): boolean {
+  return x > x0 - marge && x < x1 + marge && z > z0 - marge && z < z1 + marge;
+}
+
+const bloque = new Uint8Array(NX * NZ);
+for (let i = 0; i < NX * NZ; i++) {
   const [x, z] = centre(i);
-  bloque[i] = TOUS.some(
-    (r) => x > r.x0 - MARGE && x < r.x1 + MARGE && z > r.z0 - MARGE && z < r.z1 + MARGE
-  )
-    ? 1
-    : 0;
+  const libre = ZONES_LIBRES.some((r) => dans(x, z, r));
+  const obstacle = OBSTACLES.some((r) => dans(x, z, r, MARGE));
+  bloque[i] = libre && !obstacle ? 0 : 1;
 }
 
+// Coordonnées Three.js du plan 16 × 12 m ; dx, dz = direction du regard à l'arrivée
 const LIEUX_FIXES: Lieu[] = [
-  { nom: "frigo", x: -7.9, z: -3.6, dx: -1, dz: 0, assis: false, poids: 3, duree: [20, 90] },
-  { nom: "plan de travail", x: -7.9, z: -0.5, dx: -1, dz: 0, assis: false, poids: 3, duree: [20, 90] },
-  { nom: "tabouret", x: -5.2, z: -1, dx: -1, dz: 0, assis: true, poids: 2, duree: [300, 1500] },
-  { nom: "table à manger", x: -6.5, z: 2.2, dx: 0, dz: 1, assis: true, poids: 1, duree: [600, 2400] },
-  { nom: "canapé", x: 7.2, z: 3, dx: 0, dz: -1, assis: true, poids: 3, duree: [600, 3000] },
-  { nom: "canapé nord", x: 7.2, z: -2.9, dx: 0, dz: 1, assis: true, poids: 2, duree: [600, 3000] },
-  { nom: "fauteuil", x: 5.9, z: -1.2, dx: 1, dz: 0, assis: true, poids: 2, duree: [300, 1800] },
-  { nom: "télé", x: 8.6, z: -0.8, dx: 1, dz: 0, assis: false, poids: 2, duree: [30, 300] },
-  { nom: "imprimante", x: 3.8, z: -6.2, dx: 0, dz: -1, assis: false, poids: 1, duree: [5, 20] },
-  { nom: "fontaine", x: -3.8, z: 6.2, dx: 0, dz: 1, assis: false, poids: 1, duree: [5, 20] },
-  { nom: "serveur", x: -3.8, z: -6.2, dx: 0, dz: -1, assis: false, poids: 1, duree: [10, 40] },
+  { nom: "frigo", x: 0.7, z: -4.9, dx: 0, dz: -1, assis: false, poids: 3, duree: [20, 90] },
+  { nom: "plan de travail", x: -1.0, z: -4.7, dx: 0, dz: -1, assis: false, poids: 3, duree: [20, 90] },
+  { nom: "fontaine", x: 2.2, z: -4.6, dx: 0, dz: -1, assis: false, poids: 1, duree: [5, 20] },
+  { nom: "accueil", x: 5.3, z: 2.0, dx: 1, dz: 0, assis: false, poids: 2, duree: [60, 300] },
+  { nom: "canapé", x: -1.3, z: -3.8, dx: 0, dz: 1, assis: true, poids: 3, duree: [600, 3000] },
+  { nom: "canapé", x: -0.5, z: -3.8, dx: 0, dz: 1, assis: true, poids: 2, duree: [600, 3000] },
+  { nom: "canapé", x: 0.3, z: -3.8, dx: 0, dz: 1, assis: true, poids: 2, duree: [600, 3000] },
+  { nom: "fauteuil", x: -2.0, z: -2.4, dx: 1, dz: 0, assis: true, poids: 2, duree: [300, 1800] },
+  { nom: "fauteuil", x: 1.0, z: -2.4, dx: -1, dz: 0, assis: true, poids: 2, duree: [300, 1800] },
+  { nom: "table à manger", x: 3.25, z: -3.35, dx: 0, dz: 1, assis: true, poids: 1, duree: [600, 2400] },
+  { nom: "table à manger", x: 3.95, z: -3.35, dx: 0, dz: 1, assis: true, poids: 1, duree: [600, 2400] },
+  { nom: "table à manger", x: 3.25, z: -1.85, dx: 0, dz: -1, assis: true, poids: 1, duree: [600, 2400] },
+  { nom: "table à manger", x: 3.95, z: -1.85, dx: 0, dz: -1, assis: true, poids: 1, duree: [600, 2400] },
 ];
 
-const LIEUX_REUNION: Lieu[] = Array.from({ length: 8 }, (_, k): Lieu => {
-  const a = (k * Math.PI) / 4;
-  return {
-    nom: "réunion",
-    x: Math.cos(a) * 2.6,
-    z: Math.sin(a) * 2.6,
-    dx: -Math.cos(a),
-    dz: -Math.sin(a),
-    assis: true,
-    poids: 0.6,
-    duree: [600, 1800],
-  };
-});
+// Salles de réunion : chaises de part et d'autre des deux grandes tables
+const LIEUX_REUNION: Lieu[] = [-4.0, 0].flatMap((zc): Lieu[] =>
+  [-0.8, 0, 0.8].flatMap((d): Lieu[] => [
+    { nom: "réunion", x: -6.95, z: zc + d, dx: 1, dz: 0, assis: true, poids: 0.6, duree: [600, 1800] },
+    { nom: "réunion", x: -5.25, z: zc + d, dx: -1, dz: 0, assis: true, poids: 0.6, duree: [600, 1800] },
+  ])
+);
 
-const LIEUX = [...LIEUX_FIXES, ...LIEUX_REUNION];
+// Postes de travail : bureau partagé, bureau double, deux bureaux individuels
+const LIEUX_POSTES: Lieu[] = [
+  { nom: "bureau partagé", x: -1.4, z: 3.25, dx: 0, dz: 1, assis: true, poids: 1, duree: [600, 2400] },
+  { nom: "bureau partagé", x: -0.2, z: 3.25, dx: 0, dz: 1, assis: true, poids: 1, duree: [600, 2400] },
+  { nom: "bureau partagé", x: 1.0, z: 3.25, dx: 0, dz: 1, assis: true, poids: 1, duree: [600, 2400] },
+  { nom: "bureau partagé", x: -1.4, z: 5.15, dx: 0, dz: -1, assis: true, poids: 1, duree: [600, 2400] },
+  { nom: "bureau partagé", x: -0.2, z: 5.15, dx: 0, dz: -1, assis: true, poids: 1, duree: [600, 2400] },
+  { nom: "bureau partagé", x: 1.0, z: 5.15, dx: 0, dz: -1, assis: true, poids: 1, duree: [600, 2400] },
+  { nom: "bureau double", x: 1.8, z: 1.1, dx: 0, dz: 1, assis: true, poids: 1, duree: [600, 2400] },
+  { nom: "bureau double", x: 3.0, z: 1.1, dx: 0, dz: 1, assis: true, poids: 1, duree: [600, 2400] },
+  { nom: "bureau double", x: 1.8, z: 2.9, dx: 0, dz: -1, assis: true, poids: 1, duree: [600, 2400] },
+  { nom: "bureau double", x: 3.0, z: 2.9, dx: 0, dz: -1, assis: true, poids: 1, duree: [600, 2400] },
+  { nom: "bureau individuel", x: -1.8, z: -0.45, dx: 0, dz: 1, assis: true, poids: 1, duree: [600, 2400] },
+  { nom: "bureau individuel", x: 4.8, z: 1.95, dx: 0, dz: -1, assis: true, poids: 1, duree: [600, 2400] },
+];
+
+// Salle de cours : élèves face au tableau, formateur devant, tableau à consulter
+const LIEUX_SALLE: Lieu[] = [
+  ...[13.2, 15.0, 16.8].map((x): Lieu => ({ nom: "salle de cours", x, z: 0.75, dx: 0, dz: -1, assis: true, poids: 1, duree: [600, 2400] })),
+  ...[13.2, 15.0, 16.8].map((x): Lieu => ({ nom: "salle de cours", x, z: -1.25, dx: 0, dz: -1, assis: true, poids: 1, duree: [600, 2400] })),
+  { nom: "formateur", x: 15.0, z: 1.4, dx: 0, dz: -1, assis: false, poids: 1, duree: [60, 300] },
+  { nom: "tableau de la salle", x: 15.0, z: -3.2, dx: 0, dz: -1, assis: false, poids: 1, duree: [30, 300] },
+];
+
+const LIEUX = [...LIEUX_FIXES, ...LIEUX_REUNION, ...LIEUX_POSTES, ...LIEUX_SALLE];
 
 export function pointLibre(): [number, number] {
   for (let k = 0; k < 60; k++) {
-    const i = cellule(-8.5 + Math.random() * 17, -8.5 + Math.random() * 17);
+    const [x0, x1, z0, z1] = ZONES_LIBRES[Math.floor(Math.random() * ZONES_LIBRES.length)];
+    const i = cellule(x0 + Math.random() * (x1 - x0), z0 + Math.random() * (z1 - z0));
     if (!bloque[i]) return centre(i);
   }
   return [0, 0];
@@ -238,8 +178,8 @@ class Tas {
 }
 
 function heuristique(i: number, g: number): number {
-  const dx = Math.abs((i % N) - (g % N));
-  const dz = Math.abs(Math.floor(i / N) - Math.floor(g / N));
+  const dx = Math.abs((i % NX) - (g % NX));
+  const dz = Math.abs(Math.floor(i / NX) - Math.floor(g / NX));
   return (dx + dz + (Math.SQRT2 - 2) * Math.min(dx, dz)) * CELLULE;
 }
 
@@ -249,9 +189,9 @@ export function trouverChemin(depart: [number, number], arrivee: [number, number
   if (s === g) return [];
 
   const ouvert = new Tas();
-  const coutG = new Float64Array(N * N).fill(Infinity);
-  const parent = new Int32Array(N * N).fill(-1);
-  const ferme = new Uint8Array(N * N);
+  const coutG = new Float64Array(NX * NZ).fill(Infinity);
+  const parent = new Int32Array(NX * NZ).fill(-1);
+  const ferme = new Uint8Array(NX * NZ);
   coutG[s] = 0;
   ouvert.push(heuristique(s, g), s);
 
@@ -271,17 +211,17 @@ export function trouverChemin(depart: [number, number], arrivee: [number, number
     if (i === g) break;
     if (ferme[i]) continue;
     ferme[i] = 1;
-    const ix = i % N;
-    const iz = Math.floor(i / N);
+    const ix = i % NX;
+    const iz = Math.floor(i / NX);
     for (const [dx, dz, c] of voisins) {
       const jx = ix + dx;
       const jz = iz + dz;
-      if (jx < 0 || jz < 0 || jx >= N || jz >= N) continue;
-      const j = jz * N + jx;
+      if (jx < 0 || jz < 0 || jx >= NX || jz >= NZ) continue;
+      const j = jz * NX + jx;
       if (ferme[j] || (bloque[j] && j !== g)) continue;
       if (dx !== 0 && dz !== 0) {
-        const a = iz * N + jx;
-        const b = jz * N + ix;
+        const a = iz * NX + jx;
+        const b = jz * NX + ix;
         if ((bloque[a] && a !== g) || (bloque[b] && b !== g)) continue;
       }
       const nouveau = coutG[i] + c * CELLULE;
